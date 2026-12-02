@@ -139,14 +139,15 @@ try
     var historical=await Attendance();Check(historical.Players.Count==1&&!historical.Players.Any(x=>x.Name=="Arben Test")&&await WithDb(db=>db.AttendancePlayers.AnyAsync(x=>x.StudentName=="Arben Test")),"Transferred player disappears from live roster while original attendance and name remain stored");
     Check(await WithDb(db=>db.AttendanceChanges.CountAsync())==2,"Attendance changes retain audit records");
     var firstSave=await WithDb(db=>db.AttendanceChanges.MinAsync(x=>x.CreatedAt));
-    var beforeDeadline=new AttendanceTestClock(firstSave.AddHours(1).AddSeconds(-1));
+    var editDeadline=BillingClock.UtcDate(BillingClock.LocalDate(firstSave).AddDays(1));
+    var beforeDeadline=new AttendanceTestClock(editDeadline.AddSeconds(-1));
     var beforeLock=await WithDb(db=>new AttendanceService(db,beforeDeadline).LoadAsync(staffedTeam.Id,"head",BillingClock.Today,"test-coach-2"));
-    Check(!beforeLock.IsLocked,"Attendance editable before one hour");
+    Check(!beforeLock.IsLocked,"Attendance editable until the final second of the local day");
     await WithDb(async db=>{await new AttendanceService(db,beforeDeadline).SaveAsync(beforeLock,"test-coach-2");return true;});
     Check(await WithDb(db=>db.AttendancePlayers.AnyAsync(x=>x.StudentName=="Arben Test"&&x.Present)),"Saving remaining roster preserves departed player's attendance");
-    var atDeadline=new AttendanceTestClock(firstSave.AddHours(1));
+    var atDeadline=new AttendanceTestClock(editDeadline);
     var locked=await WithDb(db=>new AttendanceService(db,atDeadline).LoadAsync(staffedTeam.Id,"assistant",BillingClock.Today,"test-coach-1"));
-    Check(locked.IsLocked&&locked.EditableUntil==firstSave.AddHours(1),"Editing does not extend the original one-hour deadline");
+    Check(locked.IsLocked&&locked.EditableUntil==editDeadline,"Editing does not extend the original local-midnight deadline");
     foreach(var user in new[]{"test-coach-2","test-coach-1",actor}){
         locked.CoachRole=user=="test-coach-1"?"assistant":"head";
         await Reject(()=>WithDb(async db=>{await new AttendanceService(db,atDeadline).SaveAsync(locked,user);return true;}),"Expired attendance rejected for "+user);

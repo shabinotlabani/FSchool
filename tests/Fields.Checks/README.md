@@ -12,4 +12,4 @@ Uses `ConnectionStrings__DefaultConnection` or `appsettings.json` to create a un
 
 Attendance checks cover role-specific authorization, active name-sorted rosters, explicit marking, shared daily sheets, stale write protection, missing/foreign/duplicate players, future dates, historical snapshots after transfers, and change audits.
 
-Also checks the one-hour attendance edit deadline at its exact boundary for head coach, assistant and admin, verifies edits do not extend it, and checks the fourteen-day history cutoff.
+Also checks the end-of-day attendance edit deadline (local midnight) at its exact boundary for head coach, assistant and admin, verifies edits do not extend it, and checks the fourteen-day history cutoff.

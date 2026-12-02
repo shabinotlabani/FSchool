@@ -11,8 +11,11 @@ namespace _2Korriku.Services;
 public class AttendanceService(ApplicationDbContext db, TimeProvider? clock=null)
 {
     private DateTime Now => (clock??TimeProvider.System).GetUtcNow().UtcDateTime;
-    private async Task<DateTime> Deadline(TeamAttendance saved) =>
-        (await db.AttendanceChanges.Where(x=>x.TeamAttendanceId==saved.Id).MinAsync(x=>(DateTime?)x.CreatedAt)??saved.UpdatedAt).AddHours(1);
+    private async Task<DateTime> Deadline(TeamAttendance saved)
+    {
+        var firstSave=await db.AttendanceChanges.Where(x=>x.TeamAttendanceId==saved.Id).MinAsync(x=>(DateTime?)x.CreatedAt)??saved.UpdatedAt;
+        return BillingClock.UtcDate(BillingClock.LocalDate(firstSave).AddDays(1));
+    }
     internal async Task<TrainingTeam> Team(int id, string role, string actor)
     {
         if(role is not ("head" or "assistant")) throw new UnauthorizedAccessException();
@@ -79,7 +82,7 @@ public class AttendanceService(ApplicationDbContext db, TimeProvider? clock=null
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(20260929, 2022)");
         var team=await Team(model.TeamId,model.CoachRole,actor);
         var saved=await db.TeamAttendances.Include(x=>x.Players).ThenInclude(x=>x.Student).SingleOrDefaultAsync(x=>x.TrainingTeamId==model.TeamId&&x.Date==model.Date);
-        if(saved!=null && Now>=await Deadline(saved)) throw new InvalidOperationException("Ka kaluar një orë nga ruajtja e parë. Prezenca nuk mund të ndryshohet.");
+        if(saved!=null && Now>=await Deadline(saved)) throw new InvalidOperationException("Ka përfunduar dita e ruajtjes së parë. Prezenca nuk mund të ndryshohet.");
         if(saved==null && !team.IsActive) throw new InvalidOperationException("Ekipi nuk është aktiv.");
         if((saved?.Revision??Guid.Empty)!=model.Revision) throw new InvalidOperationException("Lista është ruajtur ndërkohë nga një trajner. Rihapeni para ndryshimit.");
         var roster=saved==null||model.Date==BillingClock.Today?await Roster(model.TeamId):saved.Players.Where(x=>x.Student?.IsActive==true).Select(x=>new AttendancePlayerInput{StudentId=x.StudentId,Name=x.StudentName}).ToList();
