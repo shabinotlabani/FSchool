@@ -75,14 +75,4 @@
     form.addEventListener('submit', () => { dirty = false; });
     window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
     update();
-    const deadline = Date.parse(form.dataset.editableUntil);
-    function lockExpired() {
-        if (!Number.isFinite(deadline) || Date.now() < deadline) return;
-        form.querySelectorAll('input[type=radio]').forEach(input => { input.disabled = true; });
-        const actions = form.querySelector('.attendance-save');
-        if (actions) actions.hidden = true;
-        document.getElementById('attendance-lock').hidden = false;
-    }
-    lockExpired();
-    if (Number.isFinite(deadline)) setInterval(lockExpired, 1000);
 })();

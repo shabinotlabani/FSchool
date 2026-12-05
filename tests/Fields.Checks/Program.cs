@@ -142,17 +142,18 @@ try
     var editDeadline=BillingClock.UtcDate(BillingClock.LocalDate(firstSave).AddDays(1));
     var beforeDeadline=new AttendanceTestClock(editDeadline.AddSeconds(-1));
     var beforeLock=await WithDb(db=>new AttendanceService(db,beforeDeadline).LoadAsync(staffedTeam.Id,"head",BillingClock.Today,"test-coach-2"));
-    Check(!beforeLock.IsLocked,"Attendance editable until the final second of the local day");
     await WithDb(async db=>{await new AttendanceService(db,beforeDeadline).SaveAsync(beforeLock,"test-coach-2");return true;});
     Check(await WithDb(db=>db.AttendancePlayers.AnyAsync(x=>x.StudentName=="Arben Test"&&x.Present)),"Saving remaining roster preserves departed player's attendance");
     var atDeadline=new AttendanceTestClock(editDeadline);
-    var locked=await WithDb(db=>new AttendanceService(db,atDeadline).LoadAsync(staffedTeam.Id,"assistant",BillingClock.Today,"test-coach-1"));
-    Check(locked.IsLocked&&locked.EditableUntil==editDeadline,"Editing does not extend the original local-midnight deadline");
     foreach(var user in new[]{"test-coach-2","test-coach-1",actor}){
-        locked.CoachRole=user=="test-coach-1"?"assistant":"head";
-        await Reject(()=>WithDb(async db=>{await new AttendanceService(db,atDeadline).SaveAsync(locked,user);return true;}),"Expired attendance rejected for "+user);
+        var role=user=="test-coach-1"?"assistant":"head";
+        var correction=await WithDb(db=>new AttendanceService(db,atDeadline).LoadAsync(staffedTeam.Id,role,BillingClock.Today,user));
+        correction.Players.ForEach(x=>x.Present=false);
+        await WithDb(async db=>{await new AttendanceService(db,atDeadline).SaveAsync(correction,user);return true;});
+        var updated=await WithDb(db=>new AttendanceService(db,atDeadline).LoadAsync(staffedTeam.Id,role,BillingClock.Today,user));
+        Check(updated.Players.All(x=>x.Present==false),"Attendance can be corrected after the original deadline for "+user);
     }
-    Check(await WithDb(db=>db.AttendanceChanges.CountAsync())==3,"Rejected late edits do not write attendance audit records");
+    Check(await WithDb(db=>db.AttendanceChanges.CountAsync())==6,"Late attendance corrections retain audit records");
     await using(var db=new ApplicationDbContext(options, new _2Korriku.Services.ClubContext { ClubId = 1, IsOwner = true })){
         db.TeamAttendances.AddRange(new TeamAttendance{TrainingTeamId=staffedTeam.Id,Date=BillingClock.Today.AddDays(-13),SavedById=actor},new TeamAttendance{TrainingTeamId=staffedTeam.Id,Date=BillingClock.Today.AddDays(-14),SavedById=actor});
         await db.SaveChangesAsync();

@@ -58,8 +58,6 @@ public class AttendanceController(ApplicationDbContext db):Controller
         // Keep unsaved selections, but preserve the old revision/token so a stale
         // form cannot silently overwrite a colleague's newer attendance list.
         model.TeamName=current.TeamName;model.FieldName=current.FieldName;model.History=current.History;model.SavedAt=current.SavedAt;model.SavedBy=current.SavedBy;
-        model.EditableUntil=current.EditableUntil;model.IsLocked=current.IsLocked;
-        if(current.IsLocked){ModelState.Clear();ModelState.AddModelError("","Ka kaluar një orë nga ruajtja e parë. Prezenca nuk mund të ndryshohet.");return View("Index",current);}
         model.Players=(model.Players??[]).Where(x=>x!=null&&current.Players.Any(p=>p.StudentId==x.StudentId)).ToList();
         foreach(var row in model.Players){
             var player=current.Players.FirstOrDefault(x=>x.StudentId==row.StudentId);

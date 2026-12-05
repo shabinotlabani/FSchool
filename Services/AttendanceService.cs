@@ -11,11 +11,6 @@ namespace _2Korriku.Services;
 public class AttendanceService(ApplicationDbContext db, TimeProvider? clock=null)
 {
     private DateTime Now => (clock??TimeProvider.System).GetUtcNow().UtcDateTime;
-    private async Task<DateTime> Deadline(TeamAttendance saved)
-    {
-        var firstSave=await db.AttendanceChanges.Where(x=>x.TeamAttendanceId==saved.Id).MinAsync(x=>(DateTime?)x.CreatedAt)??saved.UpdatedAt;
-        return BillingClock.UtcDate(BillingClock.LocalDate(firstSave).AddDays(1));
-    }
     internal async Task<TrainingTeam> Team(int id, string role, string actor)
     {
         if(role is not ("head" or "assistant")) throw new UnauthorizedAccessException();
@@ -41,7 +36,6 @@ public class AttendanceService(ApplicationDbContext db, TimeProvider? clock=null
             .Select(x=>new AttendancePlayerInput{StudentId=x.StudentId,Name=x.StudentName,Present=x.Present,Notes=x.Student?.Notes,ParentPhone=x.Student?.ParentPhone,ParentName=x.Student?.ParentName}).ToList();
         if(saved!=null&&date==BillingClock.Today)
             foreach(var player in players)player.Present=saved.Players.SingleOrDefault(x=>x.StudentId==player.StudentId)?.Present;
-        var deadline=saved==null?(DateTime?)null:await Deadline(saved);
         var currentPlayers=await db.Students.Where(s=>s.IsActive&&s.TrainingTeamId==teamId).Select(s=>s.Id).ToListAsync();
         foreach(var player in players)player.CanChangeGroup=currentPlayers.Contains(player.StudentId);
         var medical=await new PlayerCareService(db).TrainingNotices(currentPlayers,date);
@@ -67,7 +61,6 @@ public class AttendanceService(ApplicationDbContext db, TimeProvider? clock=null
         var today=BillingClock.Today;
         var historyFrom=today.AddDays(-14);
         return new(){TeamId=teamId,CoachRole=role,Date=date,TeamName=team.Name,FieldName=team.FootballField?.Name??team.Location,
-            EditableUntil=deadline,IsLocked=deadline.HasValue&&Now>=deadline.Value,
             Revision=saved?.Revision??Guid.Empty,RosterToken=Token(players),Players=players,SavedAt=saved?.UpdatedAt,
             SavedBy=saved?.SavedBy==null?null:$"{saved.SavedBy.FirstName} {saved.SavedBy.LastName}",
             History=await db.TeamAttendances.AsNoTracking().Include(x=>x.Players).Where(x=>(x.TrainingTeamId==teamId||x.Players.Any(p=>currentPlayers.Contains(p.StudentId)))&&x.Date>=historyFrom&&x.Date<today).OrderByDescending(x=>x.Date).ToListAsync()};
@@ -82,7 +75,6 @@ public class AttendanceService(ApplicationDbContext db, TimeProvider? clock=null
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(20260929, 2022)");
         var team=await Team(model.TeamId,model.CoachRole,actor);
         var saved=await db.TeamAttendances.Include(x=>x.Players).ThenInclude(x=>x.Student).SingleOrDefaultAsync(x=>x.TrainingTeamId==model.TeamId&&x.Date==model.Date);
-        if(saved!=null && Now>=await Deadline(saved)) throw new InvalidOperationException("Ka përfunduar dita e ruajtjes së parë. Prezenca nuk mund të ndryshohet.");
         if(saved==null && !team.IsActive) throw new InvalidOperationException("Ekipi nuk është aktiv.");
         if((saved?.Revision??Guid.Empty)!=model.Revision) throw new InvalidOperationException("Lista është ruajtur ndërkohë nga një trajner. Rihapeni para ndryshimit.");
         var roster=saved==null||model.Date==BillingClock.Today?await Roster(model.TeamId):saved.Players.Where(x=>x.Student?.IsActive==true).Select(x=>new AttendancePlayerInput{StudentId=x.StudentId,Name=x.StudentName}).ToList();

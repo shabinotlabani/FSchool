@@ -62,8 +62,6 @@ public class AttendanceModel : IValidatableObject
     [ValidateNever] public string TeamName { get; set; } = "";
     [ValidateNever] public string? FieldName { get; set; }
     [ValidateNever] public DateTime? SavedAt { get; set; }
-    [ValidateNever] public DateTime? EditableUntil { get; set; }
-    [ValidateNever] public bool IsLocked { get; set; }
     [ValidateNever] public string? SavedBy { get; set; }
     [ValidateNever] public List<TeamAttendance> History { get; set; } = [];
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
