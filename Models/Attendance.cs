@@ -59,6 +59,7 @@ public class AttendanceModel : IValidatableObject
     public Guid Revision { get; set; }
     [Required] public string RosterToken { get; set; } = "";
     public List<AttendancePlayerInput> Players { get; set; } = [];
+    [ValidateNever] public bool IsReadOnly { get; set; }
     [ValidateNever] public string TeamName { get; set; } = "";
     [ValidateNever] public string? FieldName { get; set; }
     [ValidateNever] public DateTime? SavedAt { get; set; }

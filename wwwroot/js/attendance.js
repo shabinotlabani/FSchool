@@ -31,7 +31,24 @@
     const rosterToken = form.querySelector('[name=RosterToken]')?.value;
     const revision = form.querySelector('[name=Revision]')?.value;
     const attendanceDate = form.querySelector('[name=Date]')?.value;
+    function storeDraft() {
+        try {
+            sessionStorage.setItem(draftKey, JSON.stringify({ rosterToken, revision, attendanceDate,
+                selected: [...form.querySelectorAll('input[type=radio]:checked')].map(input => ({ id: input.id, value: input.value })) }));
+        } catch { /* Keep the form usable when storage is unavailable. */ }
+    }
+    const network = document.getElementById('attendance-network');
+    function networkStatus() {
+        if (!network) return;
+        network.hidden = navigator.onLine && !dirty;
+        network.textContent = navigator.onLine
+            ? 'Keni ndryshime të paruajtura. Shtypni Ruaj prezencën për t’i dërguar.'
+            : 'Pa lidhje interneti. Zgjedhjet ruhen në këtë skedë; riprovoni ruajtjen kur të kthehet lidhja.';
+    }
+    window.addEventListener('online', networkStatus);
+    window.addEventListener('offline', networkStatus);
     try {
+        if (form.dataset.saved === 'true') sessionStorage.removeItem(draftKey);
         const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
         if (draft && draft.rosterToken === rosterToken && draft.revision === revision && draft.attendanceDate === attendanceDate) {
             draft.selected.forEach(saved => {
@@ -42,7 +59,6 @@
             const indicator = document.getElementById('attendance-dirty');
             if (indicator) indicator.hidden = !dirty;
         }
-        sessionStorage.removeItem(draftKey);
     } catch { /* Storage may be unavailable. */ }
     form.querySelectorAll('[data-development-student]').forEach(link => link.addEventListener('click', () => {
         try {
@@ -60,11 +76,13 @@
         count.textContent = `${present} prezent · ${absent} mungon · ${rows.length - present - absent} pa shënuar`;
         next.hidden = missing().length === 0;
     }
-    form.addEventListener('change', () => { dirty = true; document.getElementById('attendance-dirty').hidden = false; update(); });
+    form.addEventListener('change', () => { dirty = true; document.getElementById('attendance-dirty').hidden = false; storeDraft(); networkStatus(); update(); });
     markAll?.addEventListener('click', () => {
         rows.forEach(row => { const input = row.querySelector('input[value=true]:not(:disabled)'); if (input) input.checked = true; });
         dirty = true;
         document.getElementById('attendance-dirty').hidden = false;
+        storeDraft();
+        networkStatus();
         update();
         missing()[0]?.scrollIntoView({behavior:'smooth', block:'center'});
     });
@@ -72,7 +90,12 @@
         const row = missing()[0];
         if (row) { row.scrollIntoView({behavior:'smooth', block:'center'}); row.querySelector('input[type=radio]').focus({preventScroll:true}); }
     });
-    form.addEventListener('submit', () => { dirty = false; });
+    form.addEventListener('submit', event => {
+        storeDraft();
+        if (!navigator.onLine) { event.preventDefault(); networkStatus(); return; }
+        dirty = false;
+    });
     window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+    networkStatus();
     update();
 })();

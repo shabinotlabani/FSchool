@@ -393,8 +393,9 @@ try {
     await WithDb(async db=>{await new PlayerCareService(db).Save(new(){StudentId=development.Player,Subject="Rest",TrainingStatus="Unavailable"},careActors.Doctor);return true;});
     var attendance=await WithDb(db=>new AttendanceService(db).LoadAsync(attendanceTeam,"head",BillingClock.Today,development.Head));
     foreach(var p in attendance.Players)p.Present=true;
-    try{await WithDb(async db=>{await new AttendanceService(db).SaveAsync(attendance,development.Head);return true;});throw new Exception("Present accepted during rest");}
-    catch(InvalidOperationException ex) when(ex.Message.Contains("Prezent")){Check(true,"Server rejects present attendance during medical rest");}
+    await WithDb(async db=>{await new AttendanceService(db).SaveAsync(attendance,development.Head);return true;});
+    attendance=await WithDb(db=>new AttendanceService(db).LoadAsync(attendanceTeam,"head",BillingClock.Today,development.Head));
+    Check(attendance.Players.Any(x=>x.StudentId==development.Player&&x.Present==true&&x.CareStatus?.Status=="Unavailable"),"Today's actual attendance remains editable while medical notice stays visible");
     Check((await WithDb(db=>new PlayerCareService(db).TrainingNotices([development.Player],BillingClock.Today.AddDays(-1)))).Count==0,"Later medical entries do not alter historical attendance dates");
     await WithDb(async db=>{var a=await db.CareAssignments.SingleAsync(x=>x.StaffId==careActors.Doctor);a.Active=false;await db.SaveChangesAsync();return true;});
     Check((await WithDb(db=>new PlayerCareService(db).TrainingNotices([development.Player]))).Single().Status=="Unavailable","Unassigning the doctor cannot bypass medical rest");

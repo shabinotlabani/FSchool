@@ -6,7 +6,9 @@
 <div class="page-heading"><div><h1>@Model.TeamName</h1><p>@Model.FieldName · @(Model.CoachRole=="head"?"Trajner":"Ndihmëstrajner")</p></div></div>
 @if(TempData["Success"] is string message){<div class="alert alert-success" role="status">@message</div>}
 @if(Model.SavedAt.HasValue){<p class="text-secondary">Ruajtur nga @Model.SavedBy · @TimeZoneInfo.ConvertTimeFromUtc(Model.SavedAt.Value,BillingClock.Zone).ToString("dd/MM/yyyy HH:mm")</p>}
-<form method="post" asp-action="Save" id="attendance-form">
+<p class="text-secondary">@Model.Date?.ToString("dd/MM/yyyy") · @(Model.IsReadOnly?"Vetëm lexim. Mund të ndryshoni vetëm prezencën e sotme.":"Prezencën e sotme mund ta ndryshoni sa herë të dëshironi, edhe pas stërvitjes.")</p>
+<p id="attendance-network" class="text-secondary" role="status" hidden></p>
+<form method="post" asp-action="Save" id="attendance-form" data-saved="@(TempData["Success"] != null ? "true" : "false")">
 <input asp-for="TeamId" type="hidden"/><input asp-for="CoachRole" type="hidden"/><input asp-for="Date" type="hidden" value="@Model.Date?.ToString("yyyy-MM-dd")"/><input asp-for="Revision" type="hidden"/><input asp-for="RosterToken" type="hidden"/>
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 @if(!ViewData.ModelState.IsValid){<a asp-action="Index" asp-route-teamId="@Model.TeamId" asp-route-coachRole="@Model.CoachRole" asp-route-date="@Model.Date?.ToString("yyyy-MM-dd")" class="btn btn-outline-secondary mb-3">Rihap listën e fundit</a>}
@@ -39,11 +41,11 @@
 <input asp-for="Players[i].StudentId" type="hidden"/>
 <div class="attendance-options">
 @if(Model.Players[i].CareStatus is {} medical){<div class="care-training-status" style="grid-column:1/-1;font-size:.8rem;border-left:3px solid #879eb2;padding:6px 10px;background:#f5f8fa"><strong>@CareLabels.Status(medical.Status)</strong><span> · @medical.Date.ToString("dd/MM/yyyy")</span>@if(!string.IsNullOrWhiteSpace(medical.Instructions)){<div style="white-space:pre-wrap">@medical.Instructions</div>}@if(medical.ReviewDate.HasValue){<small>Rikontrolli: @medical.ReviewDate?.ToString("dd/MM/yyyy")</small>}</div>}
-<input asp-for="Players[i].Present" type="radio" value="true" id="present-@i" disabled="@(Model.Players[i].CareStatus?.Status=="Unavailable")" required/><label for="present-@i" class="present-option">✓ Prezent</label>
-<input asp-for="Players[i].Present" type="radio" value="false" id="absent-@i" required/><label for="absent-@i" class="absent-option">− Mungon</label>
+<input asp-for="Players[i].Present" type="radio" value="true" id="present-@i" disabled="@Model.IsReadOnly" required/><label for="present-@i" class="present-option">✓ Prezent</label>
+<input asp-for="Players[i].Present" type="radio" value="false" id="absent-@i" disabled="@Model.IsReadOnly" required/><label for="absent-@i" class="absent-option">− Mungon</label>
 </div></div>}
 @if(Model.Players.Count==0){<div class="panel p-4">Ekipi nuk ka lojtarë aktivë.</div>}
-else{<div class="attendance-save panel"><div class="attendance-save-top"><div id="attendance-count" role="status" aria-live="polite"></div><button type="button" id="mark-all-present">Të gjithë prezent</button></div><div class="attendance-save-actions"><button type="button" id="next-unmarked" class="btn btn-outline-secondary" hidden>I pashënuari tjetër</button><button type="submit" class="btn btn-primary">Ruaj prezencën</button></div><small id="attendance-dirty" hidden>Ndryshime të paruajtura</small></div>}
+else if(!Model.IsReadOnly){<div class="attendance-save panel"><div class="attendance-save-top"><div id="attendance-count" role="status" aria-live="polite"></div><button type="button" id="mark-all-present">Të gjithë prezent</button></div><div class="attendance-save-actions"><button type="button" id="next-unmarked" class="btn btn-outline-secondary" hidden>I pashënuari tjetër</button><button type="submit" class="btn btn-primary">Ruaj prezencën</button></div><small id="attendance-dirty" hidden>Ndryshime të paruajtura</small></div>}
 </form>
 
 </div>

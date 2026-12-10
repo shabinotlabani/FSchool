@@ -33,7 +33,7 @@ public class AttendanceController(ApplicationDbContext db):Controller
             current.TeamId=model.TeamId;return View(current);
         }catch(UnauthorizedAccessException){return NotFound();}
     }
-    [HttpGet]
+    [HttpGet, ResponseCache(NoStore=true, Location=ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(int teamId,string coachRole="head",DateOnly? date=null)
     {
         if(!ModelState.IsValid)return BadRequest();
@@ -57,6 +57,7 @@ public class AttendanceController(ApplicationDbContext db):Controller
         catch(ValidationException ex){return BadRequest(ex.Message);}
         // Keep unsaved selections, but preserve the old revision/token so a stale
         // form cannot silently overwrite a colleague's newer attendance list.
+        model.IsReadOnly=current.IsReadOnly;
         model.TeamName=current.TeamName;model.FieldName=current.FieldName;model.History=current.History;model.SavedAt=current.SavedAt;model.SavedBy=current.SavedBy;
         model.Players=(model.Players??[]).Where(x=>x!=null&&current.Players.Any(p=>p.StudentId==x.StudentId)).ToList();
         foreach(var row in model.Players){
