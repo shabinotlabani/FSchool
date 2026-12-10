@@ -16,7 +16,7 @@
 <div class="coach-team-top"><h2>@team.Name</h2><span class="coach-team-age">@team.MinAge–@team.MaxAge vjeç</span></div>
 @if(!string.IsNullOrWhiteSpace(team.FootballField?.Name??team.Location)){<p class="coach-team-field">@(team.FootballField?.Name??team.Location)</p>}
 <div class="coach-next-session"><span class="coach-session-day">@card.When</span>@if(card.StartsAt.HasValue){<strong>@card.StartsAt.Value.ToString("HH:mm")<span> – @card.EndsAt!.Value.ToString("HH:mm")</span></strong>}</div>
-<a asp-controller="Attendance" asp-action="Index" asp-route-teamId="@team.Id" asp-route-coachRole="@role" class="btn btn-primary coach-attendance-link">Shëno prezencën <span aria-hidden="true">→</span></a>
+<a asp-controller="Attendance" asp-action="Index" asp-route-teamId="@team.Id" asp-route-coachRole="@role" class="btn btn-primary coach-attendance-link">Prezenca e sotme <span aria-hidden="true">→</span></a>
 <div class="coach-team-footer">
 <a asp-controller="Matches" asp-action="Matrix" asp-route-teamId="@team.Id">Minutazhi dhe statistikat</a>
 <details class="coach-weekly-schedule"><summary>Orari javor</summary><ul>@foreach(var session in team.Sessions.OrderBy(s=>s.Day).ThenBy(s=>s.StartsAt)){<li><span>@TeamService.DayName(session.Day)</span><strong>@session.StartsAt.ToString("HH:mm")–@session.EndsAt.ToString("HH:mm")</strong></li>}@if(team.Sessions.Count==0){<li>Pa orar të caktuar.</li>}</ul></details>

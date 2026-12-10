@@ -8,6 +8,18 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 static void Check(bool value, string message) { if(!value) throw new Exception(message); Console.WriteLine("PASS: "+message); }
+var monday=new DateOnly(2026,10,5);
+TrainingTeam Scheduled(string name,int day,int start,int end)=>new(){Name=name,Sessions=[new(){Day=day,StartsAt=new(start,0),EndsAt=new(end,0)}]};
+var ended=Scheduled("Ended",1,10,12);
+var atEnd=CoachSchedule.Order([Scheduled("Tomorrow",2,8,9),ended],BillingClock.UtcDate(monday).AddHours(12));
+Check(atEnd[0].Team==ended&&atEnd[0].StartsAt?.Date==monday.ToDateTime(TimeOnly.MinValue)&&atEnd[0].When=="Sot · Përfunduar","Completed training remains visible today at its exact end time");
+var late=CoachSchedule.Order([ended],BillingClock.UtcDate(monday.AddDays(1)).AddSeconds(-1)).Single();
+Check(late.When=="Sot · Përfunduar","Completed training remains visible through the final second of the day");
+var nextDaySchedule=CoachSchedule.Order([ended],BillingClock.UtcDate(monday.AddDays(1))).Single();
+Check(nextDaySchedule.StartsAt?.Date==monday.AddDays(7).ToDateTime(TimeOnly.MinValue),"Schedule advances to next week only after the day ends");
+var multiple=Scheduled("Multiple",1,10,11);multiple.Sessions.Add(new(){Day=1,StartsAt=new(14,0),EndsAt=new(15,0)});
+Check(CoachSchedule.Order([multiple],BillingClock.UtcDate(monday).AddHours(12)).Single().StartsAt?.Hour==14,"A later session today is preferred to an already completed session of the same team");
+if(args.Contains("--schedule-only")) return;
 var connection=Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
 if(string.IsNullOrWhiteSpace(connection)) {
     using var settings=JsonDocument.Parse(File.ReadAllText(Path.Combine(args.Single(),"appsettings.json")));
